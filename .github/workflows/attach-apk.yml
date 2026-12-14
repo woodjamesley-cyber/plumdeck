@@ -1,0 +1,18 @@
+name: Attach APK to release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        run: curl -fL --retry 3 -o PlumDeck-1.0.0.apk "https://tmpfiles.org/dl/wDAOSV4WPJuc/plumdeck-1.0.0.apk"
+      - name: Check hash
+        run: echo "541523912b6be3f420ec81a1e4b848f5c77703f913f16ac67f05ca7cb10b2be8  PlumDeck-1.0.0.apk" | sha256sum -c -
+      - name: Upload asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.0.0 PlumDeck-1.0.0.apk --clobber --repo "${{ github.repository }}"
