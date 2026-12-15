@@ -1,0 +1,20 @@
+name: publish-plumdeck
+on:
+  push:
+    paths:
+      - .github/workflows/publish-plumdeck.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and check the APK
+        run: |
+          curl -fL --retry 3 -o PlumDeck-1.2.0.apk "https://tmpfiles.org/dl/1797296839.841db20a8b41def2/wlA7r4eZzu7L/plumdeck-1.2.0.apk"
+          test "$(stat -c%s PlumDeck-1.2.0.apk)" = "103553999"
+          echo "1695c090da5604537ded0e6d0da6bd70570fefa3bcd03da69aef31f2ff72e743  PlumDeck-1.2.0.apk" | sha256sum -c -
+      - name: Upload the asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.2.0 PlumDeck-1.2.0.apk --repo woodjamesley-cyber/plumdeck --clobber
