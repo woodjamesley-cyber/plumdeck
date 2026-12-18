@@ -1,0 +1,65 @@
+name: Release upload
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Source APK URL
+        required: true
+      tag:
+        description: Release tag
+        required: true
+      asset:
+        description: Asset file name
+        required: true
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        env:
+          SRC_URL: ${{ inputs.url }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 -o "$ASSET" "$SRC_URL"
+          ls -l "$ASSET"
+          sha256sum "$ASSET"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          PlumOS 2.1.0 makes the built-in apps look closer to macOS 26 and Apple Maps.
+
+          ## Highlights
+          - **Maps:** rebuilt vector map with a cleaner dark palette, thinner roads, proper street grids north and south of Market Street, parks, freeways, the Embarcadero with piers, the Golden Gate Bridge and the Bay Bridge. New layout for the search bar, Explore button, Favourites sidebar and place card that fits small and large screens.
+          - **Games:** new hand-drawn hero scenes for every featured game (samurai and ninja at a torii gate, desert racer, space, sky, card table and more) and 14 new custom game icons. New Arcade tab art, and no duplicate search button in the top bar.
+          - **FaceTime:** a detailed illustrated living-room call scene for Uncle Guillaume, new self-view and avatar art, per-contact captions, and a call banner that fits every screen size.
+          - **Desktop widgets and Control Center:** widgets share the frosted glass style of Control Center and hide while Control Center is open. The Now Playing tile reads live music state, Focus has a crescent icon, and widgets show on narrow screens too.
+          - **Menu bar:** the compact layout now shows only battery, Spotlight and Control Center, so the clock never clips.
+
+          ## Install
+          1. Download `PlumOS-2.1.0.apk` below.
+          2. Open it on the tablet and allow installs from this source when Android asks.
+          3. Install it over 2.0.0; the signing key is the same.
+
+          - Package `com.plumdeck.os` - version 2.1.0 (3) - Android 8.0+ - target Android 14
+          - Size: 16,327,677 bytes (15.6 MB)
+          - SHA-256: `8f2b04369ac0676e5363dd44f80ae7af315348d6cae10312fb8d32bd4fb673e2`
+          - Signing certificate SHA-256: `a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc`
+
+          ## Please note
+          - PlumOS is an independent look-alike inspired by macOS. It uses its own built-in apps and does not run macOS (.dmg or .app) programs. It is not affiliated with Apple.
+          - Checked with 27 unit tests, Robolectric renders of every screen and app in three screen sizes (109 images), and APK signature checks (v2 and v3). It has not been tested on a physical tablet.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" --title "PlumOS 2.1.0 - Sharper Maps, richer Games and FaceTime, unified glass" --notes-file notes.md
+          fi
