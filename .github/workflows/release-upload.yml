@@ -1,0 +1,66 @@
+name: Release upload
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Source APK URL
+        required: true
+      tag:
+        description: Release tag
+        required: true
+      asset:
+        description: Asset file name
+        required: true
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        env:
+          SRC_URL: ${{ inputs.url }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 -o "$ASSET" "$SRC_URL"
+          ls -l "$ASSET"
+          sha256sum "$ASSET"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          PlumOS 4.0.0 refreshes the Liquid Glass interface and turns the App Store into a real library of 24 working offline apps.
+
+          ## Highlights
+          - **New App Store:** Today, Games, Arcade, Apps, Updates and Search tabs, featured hero cards, app details with stats, screenshot galleries, version history and related apps. GET installs an app in about a second; OPEN launches it in its own window.
+          - **24 working apps:** Every listing has a real offline mini-app. Eight are new in 4.0: Four in a Row (with a bot opponent), Sudoku Calm (Easy/Medium/Hard, timer, mistakes, undo), Word Bloom (word search), Recall Cards (flashcards), Penny Budget (spending tracker), Tempo Piano (piano and metronome), Elements (all 118 elements) and Unit Converter (length, mass, temperature and more).
+          - **More room for apps:** Store apps now fill the whole window body, and hero layouts fit handheld and portrait screens without cutting the GET or OPEN button.
+          - **Refreshed shell:** New 16 dp rounded windows with layered glass title bars, glossier buttons, fields, toggles, sliders and menus. Rebuilt Dock glass and highlight, Launchpad with the App Store section and page dots above the Dock, Spotlight, Control Center, desktop widgets, Menu Bar, Finder, Safari, Photos, Music and Maps.
+          - **Small fixes:** Launchpad shows installed store apps and page dots are no longer covered by the Dock. Portrait and handheld App Store layouts were checked. All version labels now read PlumOS 4.0.
+
+          ## Install
+          1. Download `PlumOS-4.0.0.apk` below.
+          2. Open it on the tablet and allow installs from this source when Android asks.
+          3. Install it over 3.0.0; the signing key is the same.
+
+          - Package `com.plumdeck.os` - version 4.0.0 (5) - Android 8.0+ - target Android 14
+          - Size: 16,962,895 bytes (16.2 MB)
+          - SHA-256: `96f0670af977dc081e6f66b2395a42cd6170ed9646ebc845d56ef2546335f163`
+          - Signing certificate SHA-256: `a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc`
+
+          ## Please note
+          - PlumOS is an independent look-alike inspired by macOS. It uses its own built-in apps and does not run macOS (.dmg or .app) programs. It is not affiliated with Apple.
+          - App Store apps are PlumOS's own offline mini-apps. They are not real Apple or iOS apps, are not downloaded from Apple, and need no account or payment.
+          - Checked with 254 automated tests (unit, launch, interaction and Robolectric renders) and APK signature checks (v2 and v3). It has not been tested on a physical tablet.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" --title "PlumOS 4.0.0 - Refreshed Liquid Glass UI, 24 working App Store apps" --notes-file notes.md
+          fi
