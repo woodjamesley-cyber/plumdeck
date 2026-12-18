@@ -1,0 +1,64 @@
+name: Release upload
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Source APK URL
+        required: true
+      tag:
+        description: Release tag
+        required: true
+      asset:
+        description: Asset file name
+        required: true
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK
+        env:
+          SRC_URL: ${{ inputs.url }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 -o "$ASSET" "$SRC_URL"
+          ls -l "$ASSET"
+          sha256sum "$ASSET"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          ASSET: ${{ inputs.asset }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'EOF'
+          PlumOS 3.0.0 rebuilds the parts that did not work on a real tablet.
+
+          ## What is fixed
+          - **Games now open and play.** Tap a game, then OPEN or PLAY, and a real mini-game starts inside the window: Higher-or-Lower cards, a lane racer, a target shooter, a carrot-catching basket, and a 30-second target game. Each has a score, lives or a timer, a Game Over panel, Play Again and Done. Games you download become OPEN and playable.
+          - **App Store apps now open.** GET downloads and installs an app. OPEN opens it in its own window with a working mini-app: Flow focus timer, Paper Studio drawing canvas, Loom Notes notepad, Pulse Weather, Cove Relax soundscapes, Grove and Stack habit lists, and playable arcade games. Installed apps are saved and also appear in Launchpad.
+          - **Dock magnification works.** The Magnification switch in Settings now controls a real macOS-style Dock: icons near your finger grow and neighbours taper off. On narrow screens the Dock scrolls sideways so icons stay easy to tap.
+          - **Launch checks.** New tests start the real app (no preview data) at Galaxy Tab A9 screen size, unlock it, open every app from the Dock, install and open every App Store app, and run every game type.
+
+          ## Install
+          1. Download `PlumOS-3.0.0.apk` below.
+          2. Open it on the tablet and allow installs from this source when Android asks.
+          3. Install it over 2.1.0; the signing key is the same.
+
+          - Package `com.plumdeck.os` - version 3.0.0 (4) - Android 8.0+ - target Android 14
+          - Size: 16,419,143 bytes (15.7 MB)
+          - SHA-256: `24d247863d88e04304d3c8b4c44903fa496ffa0b31ec77a5241376b6dba4bb67`
+          - Signing certificate SHA-256: `a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc`
+
+          ## Please note
+          - PlumOS is an independent look-alike inspired by macOS. It uses its own built-in apps and does not run macOS (.dmg or .app) programs. It is not affiliated with Apple.
+          - Checked with 202 automated tests (unit tests, real launch and interaction tests, and 127 Robolectric renders) and APK signature checks (v2 and v3). It has not been tested on a physical tablet.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" --title "PlumOS 3.0.0 - Playable Games, working App Store apps, Dock magnification" --notes-file notes.md
+          fi
